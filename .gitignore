@@ -1,0 +1,16 @@
+# Claude Code config and state
+.claude/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Diagrams output
+diagrams/
+
+# Auto-downloaded jar
+plantuml.jar

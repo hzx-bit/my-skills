@@ -1,0 +1,138 @@
+#!/bin/bash
+# mmd2pdf.sh - 智能将 .mmd 文件转换为单页 PDF
+# 用法:
+#   ./mmd2pdf.sh [file.mmd ...]       转换指定文件
+#   ./mmd2pdf.sh                       转换当前目录所有 .mmd
+#
+# PDF 输出规则:
+#   - 若输入文件在 mmd/ 子目录下，PDF 输出到同级 pdf/ 目录
+#   - 否则 PDF 输出到输入文件同目录
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PUPPETEER_CONFIG="$SCRIPT_DIR/puppeteer-config.json"
+
+# Auto-detect Python command (python3 or python)
+PYTHON=""
+for cmd in python3 python; do
+    if command -v "$cmd" &>/dev/null && "$cmd" -c "print('ok')" 2>/dev/null | grep -q ok; then
+        PYTHON="$cmd"
+        break
+    fi
+done
+if [ -z "$PYTHON" ]; then
+    echo "Error: No working Python found (tried python3, python)"
+    exit 1
+fi
+SCALE=2
+BASE_SIZE=1200
+STEP=800
+MAX_SIZE=8192
+
+# 用 Python 检测 PDF 页数（无需额外依赖）
+get_pdf_pages() {
+    "$PYTHON" -c "
+import sys, re
+with open(sys.argv[1], 'rb') as f:
+    data = f.read()
+pages = len(re.findall(rb'/Type\s*/Page[^s]', data))
+print(max(pages, 1))
+" "$1" 2>/dev/null || echo "1"
+}
+
+# 根据输入路径计算 PDF 输出路径
+get_output_path() {
+    local input="$1"
+    local dir base
+    dir="$(dirname "$input")"
+    base="$(basename "${input%.mmd}.pdf")"
+
+    # 若输入在 mmd/ 目录下，输出到同级 pdf/ 目录
+    if [[ "$(basename "$dir")" == "mmd" ]]; then
+        local pdf_dir
+        pdf_dir="$(dirname "$dir")/pdf"
+        mkdir -p "$pdf_dir"
+        echo "$pdf_dir/$base"
+    else
+        echo "$dir/$base"
+    fi
+}
+
+convert_one() {
+    local input="$1"
+    local output
+    output=$(get_output_path "$input")
+    local size=$BASE_SIZE
+
+    echo "📄 处理: $input"
+
+    while true; do
+        # 动态生成 puppeteer config
+        local tmp_config="/tmp/mmd_puppeteer_$$.json"
+        cat > "$tmp_config" <<EOF
+{
+  "viewport": { "width": $size, "height": $size },
+  "args": ["--disable-gpu"]
+}
+EOF
+
+        local mmdc_stderr
+        mmdc_stderr=$(mmdc -i "$input" -o "$output" -b transparent \
+                --scale "$SCALE" --pdfFit -p "$tmp_config" 2>&1 1>/dev/null)
+        local mmdc_rc=$?
+        if [ $mmdc_rc -eq 0 ]; then
+            local pages
+            pages=$(get_pdf_pages "$output")
+            rm -f "$tmp_config"
+
+            if [ "$pages" -le 1 ]; then
+                echo "   ✅ 成功 (${size}x${size}, ${pages}页) -> $output"
+                return 0
+            else
+                echo "   ⚠️  ${pages}页，扩大画布重试..."
+            fi
+        else
+            rm -f "$tmp_config"
+            echo "   ⚠️  渲染失败，扩大画布重试..."
+            [ -n "$mmdc_stderr" ] && echo "   📝 错误详情: $mmdc_stderr"
+        fi
+
+        size=$((size + STEP))
+        if [ "$size" -gt "$MAX_SIZE" ]; then
+            echo "   ❌ 已达最大尺寸 ${MAX_SIZE}px，停止: $input"
+            return 1
+        fi
+    done
+}
+
+# 收集待处理文件
+files=()
+if [ $# -eq 0 ]; then
+    for f in *.mmd; do
+        [ -f "$f" ] && files+=("$f")
+    done
+else
+    files=("$@")
+fi
+
+if [ ${#files[@]} -eq 0 ]; then
+    echo "未找到 .mmd 文件"
+    exit 1
+fi
+
+echo "🔄 共 ${#files[@]} 个文件待转换"
+echo ""
+
+success=0
+fail=0
+for f in "${files[@]}"; do
+    if convert_one "$f"; then
+        success=$((success + 1))
+    else
+        fail=$((fail + 1))
+    fi
+done
+
+echo ""
+echo "🏁 完成: ✅ ${success} 成功, ❌ ${fail} 失败"

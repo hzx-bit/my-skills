@@ -1,0 +1,4 @@
+{
+  "viewport": { "width": 4096, "height": 4096 },
+  "args": ["--disable-gpu"]
+}
