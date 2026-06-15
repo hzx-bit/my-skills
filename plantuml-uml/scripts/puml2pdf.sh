@@ -1,10 +1,12 @@
 #!/bin/bash
 # puml2pdf.sh - 将 .puml 文件转换为单页 PDF
 # 用法:
-#   ./puml2pdf.sh [file.puml ...]       转换指定文件
-#   ./puml2pdf.sh                        转换当前目录所有 .puml
+#   ./puml2pdf.sh [file.puml ...]             转换指定文件
+#   ./puml2pdf.sh -o <输出目录> [file.puml ...] 指定 PDF 输出目录
+#   ./puml2pdf.sh                               转换当前目录所有 .puml
 #
 # PDF 输出规则:
+#   - 若指定了 -o，PDF 直接输出到指定目录
 #   - 若输入文件在 puml/ 子目录下，PDF 输出到同级 pdf/ 目录
 #   - 否则 PDF 输出到输入文件同目录
 
@@ -244,7 +246,12 @@ to_win_path() {
 
 # ============================================================
 # 根据输入路径计算 PDF 输出路径（返回绝对路径）
+#   - 若指定了 OUTPUT_DIR (-o)，直接输出到该目录
+#   - 若父目录名为 puml，输出到同级 pdf/ 目录
+#   - 否则 PDF 输出到输入文件同目录
 # ============================================================
+OUTPUT_DIR=""
+
 get_output_path() {
     local input="$1"
     local input_abs dir base
@@ -252,8 +259,10 @@ get_output_path() {
     dir="$(dirname "$input_abs")"
     base="$(basename "${input_abs%.puml}.pdf")"
 
-    # 若父目录名为 puml，输出到同级 pdf/ 目录
-    if [ "$(basename "$dir")" = "puml" ]; then
+    if [ -n "$OUTPUT_DIR" ]; then
+        mkdir -p "$OUTPUT_DIR"
+        echo "$OUTPUT_DIR/$base"
+    elif [ "$(basename "$dir")" = "puml" ]; then
         local pdf_dir
         pdf_dir="$(dirname "$dir")/pdf"
         mkdir -p "$pdf_dir"
@@ -364,20 +373,38 @@ print('OK')
 }
 
 # ============================================================
-# 收集待处理文件
+# 收集待处理文件（支持 -o/--output 指定输出目录）
 # ============================================================
 files=()
-if [ $# -eq 0 ]; then
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -o|--output)
+            if [ -z "${2:-}" ] || [[ "$2" == -* ]]; then
+                echo "❌ 错误: -o/--output 需要指定目录路径"
+                exit 1
+            fi
+            OUTPUT_DIR="$2"
+            shift 2
+            ;;
+        -*)
+            echo "❌ 错误: 未知选项 $1"
+            echo "用法: $0 [-o <输出目录>] [file.puml ...]"
+            exit 1
+            ;;
+        *)
+            if [ -f "$1" ]; then
+                files+=("$1")
+            else
+                echo "⚠️  跳过不存在的文件: $1"
+            fi
+            shift
+            ;;
+    esac
+done
+
+if [ ${#files[@]} -eq 0 ]; then
     for f in *.puml; do
         [ -f "$f" ] && files+=("$f")
-    done
-else
-    for f in "$@"; do
-        if [ -f "$f" ]; then
-            files+=("$f")
-        else
-            echo "⚠️  跳过不存在的文件: $f"
-        fi
     done
 fi
 

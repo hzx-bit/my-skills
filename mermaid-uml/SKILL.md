@@ -99,6 +99,9 @@ node -v && mmdc --version && python3 --version
 
 ```bash
 bash {SKILL_DIR}/scripts/mmd2pdf.sh {输出目录}/mmd/*.mmd
+
+# 或使用 -o 自定义 PDF 输出目录（不依赖 mmd→pdf 同级推断）
+bash {SKILL_DIR}/scripts/mmd2pdf.sh -o /path/to/output {输出目录}/mmd/*.mmd
 ```
 
 脚本会自动：
@@ -136,6 +139,7 @@ bash {SKILL_DIR}/scripts/mmd2pdf.sh path/to/specific.mmd
 
 | 参数 | 作用 |
 |------|------|
+| `-o <dir>` / `--output <dir>` | 自定义 PDF 输出目录（优先级高于 mmd→pdf 同级推断） |
 | `--pdfFit` | PDF 自动适配图表尺寸，避免分页 |
 | `--scale 2` | 2x 渲染分辨率，保证清晰度 |
 | `-p puppeteer-config.json` | 自定义 Puppeteer 视口配置 |

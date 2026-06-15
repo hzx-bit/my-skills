@@ -1,10 +1,12 @@
 #!/bin/bash
 # mmd2pdf.sh - 智能将 .mmd 文件转换为单页 PDF
 # 用法:
-#   ./mmd2pdf.sh [file.mmd ...]       转换指定文件
-#   ./mmd2pdf.sh                       转换当前目录所有 .mmd
+#   ./mmd2pdf.sh [file.mmd ...]             转换指定文件
+#   ./mmd2pdf.sh -o <输出目录> [file.mmd ...] 指定 PDF 输出目录
+#   ./mmd2pdf.sh                             转换当前目录所有 .mmd
 #
 # PDF 输出规则:
+#   - 若指定了 -o，PDF 直接输出到指定目录
 #   - 若输入文件在 mmd/ 子目录下，PDF 输出到同级 pdf/ 目录
 #   - 否则 PDF 输出到输入文件同目录
 
@@ -117,14 +119,21 @@ print(max(pages, 1))
 }
 
 # 根据输入路径计算 PDF 输出路径
+#   - 若指定了 OUTPUT_DIR (-o)，直接输出到该目录
+#   - 若输入文件在 mmd/ 子目录下，PDF 输出到同级 pdf/ 目录
+#   - 否则 PDF 输出到输入文件同目录
+OUTPUT_DIR=""
+
 get_output_path() {
     local input="$1"
     local dir base
     dir="$(dirname "$input")"
     base="$(basename "${input%.mmd}.pdf")"
 
-    # 若输入在 mmd/ 目录下，输出到同级 pdf/ 目录
-    if [[ "$(basename "$dir")" == "mmd" ]]; then
+    if [ -n "$OUTPUT_DIR" ]; then
+        mkdir -p "$OUTPUT_DIR"
+        echo "$OUTPUT_DIR/$base"
+    elif [[ "$(basename "$dir")" == "mmd" ]]; then
         local pdf_dir
         pdf_dir="$(dirname "$dir")/pdf"
         mkdir -p "$pdf_dir"
@@ -193,14 +202,34 @@ EOF
     done
 }
 
-# 收集待处理文件
+# 收集待处理文件（支持 -o/--output 指定输出目录）
 files=()
-if [ $# -eq 0 ]; then
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -o|--output)
+            if [ -z "${2:-}" ] || [[ "$2" == -* ]]; then
+                echo "❌ 错误: -o/--output 需要指定目录路径"
+                exit 1
+            fi
+            OUTPUT_DIR="$2"
+            shift 2
+            ;;
+        -*)
+            echo "❌ 错误: 未知选项 $1"
+            echo "用法: $0 [-o <输出目录>] [file.mmd ...]"
+            exit 1
+            ;;
+        *)
+            files+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [ ${#files[@]} -eq 0 ]; then
     for f in *.mmd; do
         [ -f "$f" ] && files+=("$f")
     done
-else
-    files=("$@")
 fi
 
 if [ ${#files[@]} -eq 0 ]; then

@@ -132,6 +132,9 @@ PlantUML **原生支持全部 UML 标准图**，可直接生成：
 
 ```bash
 bash {SKILL_DIR}/scripts/puml2pdf.sh {输出目录}/puml/*.puml
+
+# 或使用 -o 自定义 PDF 输出目录（不依赖 puml→pdf 同级推断）
+bash {SKILL_DIR}/scripts/puml2pdf.sh -o /path/to/output {输出目录}/puml/*.puml
 ```
 
 脚本会自动：
@@ -169,11 +172,12 @@ bash {SKILL_DIR}/scripts/puml2pdf.sh path/to/specific.puml
 
 | 参数 | 作用 |
 |------|------|
+| `-o <dir>` / `--output <dir>` | 自定义 PDF 输出目录（优先级高于 puml→pdf 同级推断） |
 | `-tsvg` | 输出 SVG 格式（避免 PDF 渲染器的 CJK bug） |
 | `-charset UTF-8` | 支持 UTF-8 编码（中文等） |
 | `-DPLANTUML_LIMIT_SIZE=8192` | 画布最大尺寸 8192px，防止自动分页 |
 | `-Djava.awt.headless=true` | 无头模式渲染，避免字体测量异常 |
-| `-output <dir>` | 指定 SVG 输出目录（绝对路径） |
+| `-output <dir>` | 指定 SVG 输出目录（绝对路径，由脚本内部使用） |
 
 > PDF 通过 cairosvg 由 SVG 转换生成，而非 PlantUML 直接输出。这避免了 PlantUML PDF 渲染器对 CJK 文本的 `start=end` 崩溃 bug，同时确保中文字体正确嵌入。
 
