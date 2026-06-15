@@ -11,11 +11,10 @@ Claude Code 自定义技能集合。
 
 在 Claude Code 对话中输入：
 
+```bash
+# !转化为执行命令
+!git clone https://github.com/hzx-bit/my-skills.git ./.claude/skills
 ```
-/install https://github.com/hzx-bit/my-skills.git
-```
-
-加 `--global` 可安装到用户级目录（`~/.claude/skills/`），不加则安装到当前项目的 `.claude/skills/`。
 
 ## 使用
 

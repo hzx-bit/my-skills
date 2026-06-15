@@ -13,6 +13,81 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PUPPETEER_CONFIG="$SCRIPT_DIR/puppeteer-config.json"
 
+# 自动检测可用的中文字体
+detect_cn_font() {
+    local py=""
+    for c in python3 python; do
+        if command -v "$c" &>/dev/null && "$c" -c "print('ok')" 2>/dev/null | grep -q ok; then
+            py="$c"; break
+        fi
+    done
+    if [ -n "$py" ]; then
+        local found
+        found=$("$py" -c "
+import sys, os
+
+priority_fonts = [
+    'Microsoft YaHei', 'SimSun', 'Noto Sans CJK SC', 'Noto Sans SC',
+    'WenQuanYi Micro Hei', 'WenQuanYi Zen Hei',
+    'PingFang SC', 'Heiti SC', 'STHeiti', 'DengXian', 'FangSong'
+]
+
+win_font_map = {
+    'msyh.ttc': 'Microsoft YaHei', 'msyhbd.ttc': 'Microsoft YaHei',
+    'msyhl.ttc': 'Microsoft YaHei',
+    'simsun.ttc': 'SimSun', 'simsunbd.ttc': 'SimSun',
+    'deng.ttf': 'DengXian', 'dengb.ttf': 'DengXian',
+    'simfang.ttf': 'FangSong',
+    'notosanssc-vf.ttf': 'Noto Sans SC',
+    'NotoSansSC-VF.ttf': 'Noto Sans SC',
+    'Noto Sans SC (TrueType).otf': 'Noto Sans SC',
+}
+
+font_dirs = []
+if sys.platform == 'win32':
+    font_dirs = [os.environ.get('WINDIR', r'C:\Windows') + r'\Fonts']
+elif sys.platform == 'darwin':
+    font_dirs = ['/System/Library/Fonts', os.path.expanduser('~/Library/Fonts')]
+else:
+    font_dirs = ['/usr/share/fonts', '/usr/local/share/fonts', os.path.expanduser('~/.fonts')]
+
+available_files = set()
+for d in font_dirs:
+    if os.path.isdir(d):
+        for root, dirs, files in os.walk(d):
+            for f in files:
+                available_files.add(f)
+
+available_families = set()
+for f in available_files:
+    f_lower = f.lower()
+    if sys.platform == 'win32' and f in win_font_map:
+        available_families.add(win_font_map[f])
+    for font in priority_fonts:
+        font_key = font.lower().replace(' ', '')
+        f_key = f_lower.rsplit('.', 1)[0].replace(' ', '').replace('-', '').replace('_', '')
+        if font_key in f_key:
+            available_families.add(font)
+
+for font in priority_fonts:
+    if font in available_families:
+        print(font)
+        sys.exit(0)
+sys.exit(1)
+" 2>/dev/null)
+        if [ -n "$found" ]; then
+            echo "$found"
+            return 0
+        fi
+    fi
+    case "$(uname -s)" in
+        Darwin) echo "PingFang SC" ;;
+        Linux)  echo "Noto Sans CJK SC" ;;
+        *)      echo "Microsoft YaHei" ;;
+    esac
+}
+CN_FONT="${MERMAID_CN_FONT:-$(detect_cn_font)}"
+
 # Auto-detect Python command (python3 or python)
 PYTHON=""
 for cmd in python3 python; do
@@ -76,15 +151,27 @@ convert_one() {
   "args": ["--disable-gpu"]
 }
 EOF
+        # 动态生成 mermaid config（含中文字体）
+        local tmp_mermaid_config="/tmp/mmd_mermaid_$$.json"
+        cat > "$tmp_mermaid_config" <<EOF
+{
+  "theme": "default",
+  "themeVariables": {
+    "fontFamily": "${CN_FONT}, PingFang SC, Noto Sans CJK SC, SimSun, Microsoft YaHei, sans-serif"
+  }
+}
+EOF
 
         local mmdc_stderr
         mmdc_stderr=$(mmdc -i "$input" -o "$output" -b transparent \
-                --scale "$SCALE" --pdfFit -p "$tmp_config" 2>&1 1>/dev/null)
+                --scale "$SCALE" --pdfFit \
+                -p "$tmp_config" -c "$tmp_mermaid_config" \
+                2>&1 1>/dev/null)
         local mmdc_rc=$?
         if [ $mmdc_rc -eq 0 ]; then
             local pages
             pages=$(get_pdf_pages "$output")
-            rm -f "$tmp_config"
+            rm -f "$tmp_config" "$tmp_mermaid_config"
 
             if [ "$pages" -le 1 ]; then
                 echo "   ✅ 成功 (${size}x${size}, ${pages}页) -> $output"
@@ -93,7 +180,7 @@ EOF
                 echo "   ⚠️  ${pages}页，扩大画布重试..."
             fi
         else
-            rm -f "$tmp_config"
+            rm -f "$tmp_config" "$tmp_mermaid_config"
             echo "   ⚠️  渲染失败，扩大画布重试..."
             [ -n "$mmdc_stderr" ] && echo "   📝 错误详情: $mmdc_stderr"
         fi

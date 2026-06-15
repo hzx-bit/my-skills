@@ -14,3 +14,5 @@ diagrams/
 
 # Auto-downloaded jar
 plantuml.jar
+
+test/*

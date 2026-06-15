@@ -87,6 +87,7 @@ node -v && mmdc --version && python3 --version
 
 **编写规范**：
 - 使用中文标注节点和连线标签，提升可读性
+- 脚本会自动注入中文字体配置（`themeVariables.fontFamily`），无需在 .mmd 中手动声明
 - 复杂图表添加 `note` 注释说明关键逻辑
 - 类图包含属性、方法、可见性修饰符（`+`/`-`/`#`）
 - ER 图包含字段类型、PK/FK 标注
@@ -138,6 +139,19 @@ bash {SKILL_DIR}/scripts/mmd2pdf.sh path/to/specific.mmd
 | `--pdfFit` | PDF 自动适配图表尺寸，避免分页 |
 | `--scale 2` | 2x 渲染分辨率，保证清晰度 |
 | `-p puppeteer-config.json` | 自定义 Puppeteer 视口配置 |
+| `-c mermaid-config.json` | Mermaid 主题配置（含中文字体） |
+
+### 中文字体支持
+
+脚本会自动检测系统可用的中文字体并通过 Mermaid 配置注入。支持的跨平台字体：
+
+| 平台 | 推荐字体 |
+|------|---------|
+| Windows | `Microsoft YaHei`（微软雅黑）、`SimSun`（宋体） |
+| macOS | `PingFang SC`（苹方）、`Heiti SC`（黑体） |
+| Linux | `Noto Sans CJK SC`、`WenQuanYi Micro Hei`（文泉驿微米黑） |
+
+> 也可通过 `MERMAID_CN_FONT` 环境变量手动指定字体。
 
 脚本同目录下需存在 `puppeteer-config.json`，内容为：
 ```json

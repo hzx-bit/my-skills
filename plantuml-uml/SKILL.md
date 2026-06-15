@@ -29,13 +29,27 @@ sudo apt install default-jre
 # 下载安装: https://adoptium.net
 ```
 
-### 2. plantuml.jar（自动下载）
+### 2. Python 3 + cairosvg（SVG 转 PDF）
 
-**无需手动安装**。脚本 `puml2pdf.sh` 首次运行时，若检测到 `scripts/` 目录下没有 `plantuml.jar`，会自动从 GitHub Releases 下载最新稳定版（~10MB）。
+```bash
+pip install cairosvg
+```
 
-> 若自动下载失败（网络限制），可手动下载 `plantuml.jar` 放到 `{SKILL_DIR}/scripts/` 目录下。
+脚本首次运行时会自动检测并安装。cairosvg 用于将 PlantUML 生成的 SVG 转换为 PDF，确保中文字体正确嵌入。
+
+### 3. plantuml.jar（自动下载）
+
+**无需手动安装**。脚本 `puml2pdf.sh` 首次运行时，若检测到 `scripts/` 目录下没有 `plantuml.jar`，会自动下载（~28MB），**优先使用国内 Maven 镜像源**：
+
+1. 阿里云 Maven 镜像（`maven.aliyun.com`）
+2. 华为云 Maven 镜像（`mirrors.huaweicloud.com`）
+3. GitHub Releases（`github.com`，兜底）
+
+> 若所有镜像均下载失败（网络限制），可手动下载 `plantuml.jar` 放到 `{SKILL_DIR}/scripts/` 目录下。
 >
-> 下载地址: https://github.com/plantuml/plantuml/releases
+> 手动下载地址:
+> - 阿里云: `https://maven.aliyun.com/repository/central/net/sourceforge/plantuml/plantuml/`
+> - GitHub: https://github.com/plantuml/plantuml/releases
 
 ### 3. curl 或 wget（用于首次下载）
 
@@ -94,6 +108,17 @@ PlantUML **原生支持全部 UML 标准图**，可直接生成：
 
 **编写规范**：
 - 使用中文标注节点和连线标签，提升可读性
+- **必须**在 `@startuml` 后添加中文字体声明：
+  ```plantuml
+  skinparam defaultFontName "Microsoft YaHei"
+  ```
+  支持的跨平台中文字体：
+  | 平台 | 推荐字体 |
+  |------|---------|
+  | Windows | `Microsoft YaHei`（微软雅黑）、`SimSun`（宋体） |
+  | macOS | `PingFang SC`（苹方）、`Heiti SC`（黑体） |
+  | Linux | `Noto Sans CJK SC`、`WenQuanYi Micro Hei`（文泉驿微米黑） |
+  > 脚本会自动检测系统可用的中文字体，也可通过 `PLANTUML_CN_FONT` 环境变量覆盖。
 - 使用 `skinparam` 设置统一的字体和配色
 - 类图使用 `+`/`-`/`#` 标注可见性
 - ER 图使用 `<<PK>>`/`<<FK>>` 标注键字段
@@ -144,10 +169,13 @@ bash {SKILL_DIR}/scripts/puml2pdf.sh path/to/specific.puml
 
 | 参数 | 作用 |
 |------|------|
-| `-tpdf` | 输出 PDF 格式 |
+| `-tsvg` | 输出 SVG 格式（避免 PDF 渲染器的 CJK bug） |
 | `-charset UTF-8` | 支持 UTF-8 编码（中文等） |
 | `-DPLANTUML_LIMIT_SIZE=8192` | 画布最大尺寸 8192px，防止自动分页 |
-| `-output <dir>` | 指定 PDF 输出目录 |
+| `-Djava.awt.headless=true` | 无头模式渲染，避免字体测量异常 |
+| `-output <dir>` | 指定 SVG 输出目录（绝对路径） |
+
+> PDF 通过 cairosvg 由 SVG 转换生成，而非 PlantUML 直接输出。这避免了 PlantUML PDF 渲染器对 CJK 文本的 `start=end` 崩溃 bug，同时确保中文字体正确嵌入。
 
 脚本同目录下会缓存 `plantuml.jar`（首次自动下载）。
 
