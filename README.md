@@ -13,7 +13,7 @@ Claude Code 自定义技能集合。
 
 ```bash
 # !转化为执行命令
-!git clone https://github.com/hzx-bit/my-skills.git ./.claude/skills
+!npx skills add hzx-bit/my-skills
 ```
 
 ## 使用
