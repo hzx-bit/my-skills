@@ -103,9 +103,10 @@ if [ -z "$PYTHON" ]; then
     exit 1
 fi
 SCALE=2
-BASE_SIZE=1200
+BASE_WIDTH=1600
+BASE_HEIGHT=900
 STEP=800
-MAX_SIZE=8192
+MAX_WIDTH=8192
 
 # 用 Python 检测 PDF 页数（无需额外依赖）
 get_pdf_pages() {
@@ -147,16 +148,17 @@ convert_one() {
     local input="$1"
     local output
     output=$(get_output_path "$input")
-    local size=$BASE_SIZE
+    local width=$BASE_WIDTH
+    local height=$BASE_HEIGHT
 
     echo "📄 处理: $input"
 
     while true; do
-        # 动态生成 puppeteer config
+        # 动态生成 puppeteer config（宽屏视口，减少竖向空白）
         local tmp_config="/tmp/mmd_puppeteer_$$.json"
         cat > "$tmp_config" <<EOF
 {
-  "viewport": { "width": $size, "height": $size },
+  "viewport": { "width": $width, "height": $height },
   "args": ["--disable-gpu"]
 }
 EOF
@@ -183,7 +185,7 @@ EOF
             rm -f "$tmp_config" "$tmp_mermaid_config"
 
             if [ "$pages" -le 1 ]; then
-                echo "   ✅ 成功 (${size}x${size}, ${pages}页) -> $output"
+                echo "   ✅ 成功 (${width}x${height}, ${pages}页) -> $output"
                 return 0
             else
                 echo "   ⚠️  ${pages}页，扩大画布重试..."
@@ -194,9 +196,10 @@ EOF
             [ -n "$mmdc_stderr" ] && echo "   📝 错误详情: $mmdc_stderr"
         fi
 
-        size=$((size + STEP))
-        if [ "$size" -gt "$MAX_SIZE" ]; then
-            echo "   ❌ 已达最大尺寸 ${MAX_SIZE}px，停止: $input"
+        width=$((width + STEP))
+        height=$((height + STEP * BASE_HEIGHT / BASE_WIDTH))
+        if [ "$width" -gt "$MAX_WIDTH" ]; then
+            echo "   ❌ 已达最大尺寸 ${MAX_WIDTH}px，停止: $input"
             return 1
         fi
     done
